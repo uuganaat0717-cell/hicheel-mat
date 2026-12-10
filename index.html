@@ -45,7 +45,11 @@ video{width:100%;height:calc(100% - 4cqw);background:#000;border-radius:1.4cqw;o
 .qr{background:#fff;border-radius:.8cqw;padding:.8cqw;margin:.8cqw auto 0;width:100%}.qr svg{display:block;width:100%;height:auto}
 .lk{margin-top:1.2cqw;font-size:1.25cqw;display:flex;gap:1cqw;align-items:center}.lk input{flex:1;font:500 1.25cqw Manrope,sans-serif;padding:.5cqw .8cqw;border-radius:.6cqw;border:0}
 table{width:100%;border-collapse:collapse;font-size:1.55cqw}th,td{text-align:left;padding:.55cqw 1cqw}th{color:var(--gold)}tr:nth-child(even) td{background:#ffffff0d}
-.tbl{max-height:calc(100% - 7cqw);overflow:auto}
+.tbl{max-height:calc(100% - 12cqw);overflow:auto}
+.tb{display:flex;gap:1cqw;align-items:center;flex-wrap:wrap;margin:-.4cqw 0 1cqw}
+.tb button{font:800 1.4cqw Manrope,sans-serif;background:rgba(255,255,255,.14);color:var(--cream);border:0;border-radius:99cqw;padding:.5cqw 1.5cqw;cursor:pointer}
+.tb button.g{background:var(--gold);color:#1a1530}.tb button.d{background:var(--red);color:#1a1530}
+.tb button:focus-visible{outline:.3cqw solid #fff}.tb span{font-size:1.3cqw;opacity:.85}
 /* team phone view */
 #team{display:none;width:100%;max-width:560px;min-height:100%;padding:18px 18px 40px;align-self:flex-start}
 #team h1{font-size:24px;margin:6px 0 10px}#team p{font-size:17px;line-height:1.5}
@@ -68,7 +72,9 @@ table{width:100%;border-collapse:collapse;font-size:1.55cqw}th,td{text-align:lef
   <div class="st f">Баг бүр өөрийн QR кодыг утсаараа уншуулж, алхам алхмаар бодлогоо гүйцэтгэнэ. Гацвал «Тусламж» товчийг дарна.</div>
   <div class="tm f" id="tm"></div>
   <div class="lk f">Холбоос:<input id="base" aria-label="Холбоос"><span>(Байршуулсан хаягаа буулгавал QR шинэчлэгдэнэ)</span></div></section>
- <section class="sl" id="sR"><h2>Багшийн самбар: оноо ба хугацаа (шууд)</h2><div class="tbl"><table><thead><tr><th>Баг</th><th>Гишүүн</th><th>Оноо</th><th>Хугацаа</th></tr></thead><tbody id="rows"></tbody></table><p id="rn" style="font-size:1.5cqw"></p></div></section>
+ <section class="sl" id="sR"><h2>Багшийн самбар: оноо ба хугацаа (шууд)</h2>
+  <div class="tb"><button class="g" id="bR">🔄 Шинэ анги эхлүүлэх</button><button id="bC">CSV татах</button><button id="bA">Бүх өгөгдөл харах</button><span id="cl"></span></div>
+  <div class="tbl"><table><thead><tr><th>Баг</th><th>Гишүүн</th><th>Оноо</th><th>Хугацаа</th></tr></thead><tbody id="rows"></tbody></table><p id="rn" style="font-size:1.5cqw"></p></div></section>
  <div id="nav"><button id="pv" aria-label="Өмнөх">◀</button><div id="dots"></div><button id="nx" aria-label="Дараах">▶</button></div>
 </div>
 <div id="team"></div>
@@ -126,7 +132,29 @@ function qrs(){const b=$('base').value.split(/[?#]/)[0].trim();$('tm').innerHTML
 $('base').value=location.href.split(/[?#]/)[0];$('base').oninput=qrs;
 /* DB */
 let db=null;use('db').then(d=>{db=d;sub()}).catch(()=>{});
-function sub(){if(!db||sub.d)return;sub.d=1;try{db.collection('results').onSnapshot(sn=>{const a=sn.docs.map(d=>d.data()).sort((x,y)=>x.team-y.team||y.score-x.score||x.sec-y.sec);const tb=$('rows');tb.innerHTML='';a.forEach(r=>{const tr=document.createElement('tr');[r.team+'-р баг',r.name,r.score+' / '+r.total,Math.floor(r.sec/60)+':'+String(r.sec%60).padStart(2,'0')].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td)});tb.appendChild(tr)});$('rn').textContent=a.length?'':'Одоогоор илгээсэн хариу алга.'},er=>{$('rn').textContent='Firebase-тэй холбогдсонгүй: '+(er.code||er.message)})}catch(e){}}
+let ALL=[],showAll=false;
+const clsN=()=>{try{return +(localStorage.getItem('cls')||1)}catch(e){return window._cls||1}};
+const since=()=>{try{return +(localStorage.getItem('since')||0)}catch(e){return window._since||0}};
+const mmss=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+const view=()=>ALL.filter(r=>showAll||r.at>=since()).sort((x,y)=>x.team-y.team||y.score-x.score||x.sec-y.sec);
+function saveCsv(a,name){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ const csv='\ufeff'+'Огноо,Баг,Гишүүн,Оноо,Нийт,Секунд\n'+a.map(r=>[q(new Date(r.at).toLocaleString('sv-SE')),r.team,q(r.name),r.score,r.total,r.sec].join(',')).join('\n');
+ const u=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
+function paint(){const a=view(),tb=$('rows');tb.innerHTML='';
+ a.forEach(r=>{const tr=document.createElement('tr');[r.team+'-р баг',r.name,r.score+' / '+r.total,mmss(r.sec)].forEach(t=>{const td=document.createElement('td');td.textContent=t;tr.appendChild(td)});tb.appendChild(tr)});
+ $('rn').textContent=a.length?'':'Одоогоор илгээсэн хариу алга.';
+ $('cl').textContent=`Анги ${clsN()} · ${showAll?'бүх өгөгдөл':'одоогийн анги'} · ${a.length} хариу`;
+ $('bA').textContent=showAll?'Зөвхөн одоогийн анги':'Бүх өгөгдөл харах'}
+let rt;
+$('bR').onclick=()=>{const b=$('bR');
+ if(!b.dataset.sure){b.dataset.sure=1;b.classList.remove('g');b.classList.add('d');b.textContent='Дахин дарж баталгаажуулна уу (CSV автоматаар хадгалагдана)';rt=setTimeout(()=>{delete b.dataset.sure;b.classList.remove('d');b.classList.add('g');b.textContent='🔄 Шинэ анги эхлүүлэх'},6000);return}
+ clearTimeout(rt);delete b.dataset.sure;b.classList.remove('d');b.classList.add('g');b.textContent='🔄 Шинэ анги эхлүүлэх';
+ const a=view();if(a.length)saveCsv(a,'angi-'+clsN()+'-'+new Date().toLocaleDateString('sv-SE')+'.csv');
+ const n=clsN()+1,t=Date.now();try{localStorage.setItem('since',t);localStorage.setItem('cls',n)}catch(e){window._since=t;window._cls=n}
+ showAll=false;paint()};
+$('bC').onclick=()=>{const a=view();if(a.length)saveCsv(a,'angi-'+clsN()+'-'+new Date().toLocaleDateString('sv-SE')+'.csv')};
+$('bA').onclick=()=>{showAll=!showAll;paint()};
+function sub(){paint();if(!db||sub.d)return;sub.d=1;try{db.collection('results').onSnapshot(sn=>{ALL=sn.docs.map(d=>d.data());paint()},er=>{$('rn').textContent='Firebase-тэй холбогдсонгүй: '+(er.code||er.message)})}catch(e){}}
 /* TEAMS */
 const T={1:{n:'Хямдрал ба инфляц',s:'Пүршний үнэ 100 000₮. Үнэ 10%-иар нэмэгдсэн, дараа нь шинэ үнээсээ 10%-иар хямдарсан.',q:[
  ['Үнэ 10%-иар нэмэгдсэний дараах үнэ хэд вэ?','10% нэмэгдвэл 100% + 10% = 110% болно.\n110% = [110/100]\nШинэ үнэ = 100 000 × [110/100] = ?',110000],
